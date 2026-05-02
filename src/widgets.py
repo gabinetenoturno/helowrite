@@ -5,6 +5,7 @@ from typing import Optional
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.geometry import Size
 from textual.widgets import DirectoryTree, Static, TextArea
 
 from utils import detect_language, has_nerd_fonts
@@ -45,6 +46,7 @@ class StatusBar(Static):
         is_dirty: bool,
         word_count: int,
         language: str = "text",
+        typewriter_mode: bool = False,
     ):
         """Update the status bar with current information."""
         if self.find_mode:
@@ -54,7 +56,8 @@ class StatusBar(Static):
             self.update(prompt)
         else:
             filename = f"{file_path.name if file_path else 'untitled'}{' *' if is_dirty else ''}"
-            status = f" {filename} | {language.capitalize()} | Words: {word_count} "
+            tw = " | TW" if typewriter_mode else ""
+            status = f" {filename} | {language.capitalize()} | Words: {word_count}{tw} "
             self._last_rendered_text = status
             self.update(status)
 
@@ -178,6 +181,49 @@ class HeloWriteTextArea(TextArea):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.language = None
+
+    def scroll_cursor_visible(self, *args, **kwargs):  # type: ignore[override]
+        """Override to implement typewriter-mode centering.
+
+        Calls super() first (ensures cursor visible and registers its deferred
+        scroll A), then registers our centering B via call_after_refresh.
+        Since call_after_refresh is FIFO, B fires after A and wins.
+        This must be deferred because _refresh_size() (which updates max_scroll_y)
+        runs *after* _watch_selection in edit(), so synchronous scroll_y assignment
+        is always clamped to 0 while virtual_size is stale.
+        """
+        result = super().scroll_cursor_visible(*args, **kwargs)
+        if getattr(self.app, "typewriter_mode", False):
+            self.call_after_refresh(self._center_cursor_typewriter)
+        return result
+
+    def _center_cursor_typewriter(self) -> None:
+        """Apply typewriter centering after virtual_size has been updated."""
+        if not getattr(self.app, "typewriter_mode", False):
+            return
+        vp = self.scrollable_content_region.height
+        if vp == 0:
+            return
+        self._recompute_cursor_offset()
+        _, vy = self._cursor_offset
+        half = vp // 2
+        if vy >= half:
+            self.scroll_y = float(max(0, min(vy - half, self.max_scroll_y)))
+
+    def _refresh_size(self) -> None:
+        """Override to add bottom padding in typewriter mode.
+
+        Without extra virtual height, max_scroll_y = max(0, doc_height - viewport)
+        which is 0 when the document is shorter than the viewport. The centering
+        requires scroll_y = vy - half, so we pad virtual_size by half the viewport
+        to guarantee max_scroll_y >= vy - half for any cursor position.
+        """
+        super()._refresh_size()
+        if getattr(self.app, "typewriter_mode", False):
+            vp = self.scrollable_content_region.height
+            if vp > 0:
+                w, h = self.virtual_size
+                self.virtual_size = Size(w, h + vp // 2)
 
     def on_key(self, event):
         """Handle key presses, adding paragraph break on Enter."""

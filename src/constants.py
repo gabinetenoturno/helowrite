@@ -17,6 +17,7 @@ Keybindings:
 - Alt+A: Select all text (Option+A on macOS)
 - Alt+D: Create daily note (Option+D on macOS)
 - Alt+I: Toggle insert newline on Enter (Option+I on macOS)
+- Ctrl+W: Toggle typewriter mode
 - F1: Show help
 - F3: Settings
 - F5: Recent files

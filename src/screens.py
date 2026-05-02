@@ -183,6 +183,11 @@ class SettingsScreen(ModalScreen):
             with Horizontal(classes="setting-row"):
                 yield Checkbox(" Show scrollbar", id="show-scrollbar-checkbox")
             with Horizontal(classes="setting-row"):
+                yield Checkbox(
+                    " Typewriter mode (cursor stays at center)",
+                    id="typewriter-mode-checkbox",
+                )
+            with Horizontal(classes="setting-row"):
                 yield Static("Auto-save interval:", classes="setting-label")
                 yield Input(id="auto-save-interval-input", classes="setting-input")
                 yield Static(" minutes (1, 5, or 10)", classes="setting-value")
@@ -222,6 +227,9 @@ class SettingsScreen(ModalScreen):
         self.query_one(
             "#show-scrollbar-checkbox", Checkbox
         ).value = app.config.get_scrollbar_enabled()
+        self.query_one(
+            "#typewriter-mode-checkbox", Checkbox
+        ).value = app.config.get_typewriter_mode()
         self.query_one("#width-input", Input).value = str(app.editor_width)
         self.query_one(
             "#space-between-paragraphs-checkbox", Checkbox
@@ -276,6 +284,9 @@ class SettingsScreen(ModalScreen):
             scrollbar_enabled = self.query_one(
                 "#show-scrollbar-checkbox", Checkbox
             ).value
+            typewriter_mode = self.query_one(
+                "#typewriter-mode-checkbox", Checkbox
+            ).value
             working_dir = self.query_one("#working-dir-input", Input).value.strip()
 
             # Parse values
@@ -323,6 +334,7 @@ class SettingsScreen(ModalScreen):
             app.config.set_obsidian_vault_path(vault_path)
             app.config.set_auto_save_interval(auto_save_interval)
             app.config.set_scrollbar_enabled(scrollbar_enabled)
+            app.config.set_typewriter_mode(typewriter_mode)
             app.config.set_default_working_directory(working_dir)
 
             # Update app settings
@@ -338,8 +350,9 @@ class SettingsScreen(ModalScreen):
             else:
                 app.stop_auto_save()
 
-            # Update scrollbar setting
+            # Update scrollbar and typewriter settings
             app.scrollbar_enabled = scrollbar_enabled
+            app.typewriter_mode = typewriter_mode
 
             # Apply settings
             app.apply_editor_settings()
