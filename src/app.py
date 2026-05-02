@@ -82,6 +82,7 @@ class HeloWrite(App):
         Binding("alt+up", "change_to_parent_dir", "Change to Parent Directory"),
         Binding("alt+down", "change_to_child_dir", "Change to Child Directory"),
         Binding("alt+i", "toggle_insert_newline", "Toggle Insert Newline"),
+        Binding("ctrl+w", "toggle_typewriter_mode", "Typewriter Mode"),
         Binding("ctrl+t", "pomodoro_timer", "Pomodoro Timer"),
     ]
 
@@ -119,6 +120,13 @@ class HeloWrite(App):
         # Pomodoro Timer
         yield SystemCommand(
             "Pomodoro Timer", "Start a focus timer", self.action_pomodoro_timer
+        )
+
+        # Typewriter Mode
+        yield SystemCommand(
+            "Typewriter Mode",
+            "Toggle typewriter scroll mode (cursor stays at center)",
+            self.action_toggle_typewriter_mode,
         )
 
         # Settings
@@ -290,6 +298,9 @@ class HeloWrite(App):
 
         # Scrollbar setting
         self.scrollbar_enabled = self.config.get_scrollbar_enabled()
+
+        # Typewriter mode
+        self.typewriter_mode = self.config.get_typewriter_mode()
 
         # Space between paragraphs setting
         self.space_between_paragraphs = self.config.get_space_between_paragraphs()
@@ -487,6 +498,7 @@ class HeloWrite(App):
             self.is_dirty,
             word_count,
             self.language,
+            self.typewriter_mode,
         )
 
     def apply_editor_settings(self):
@@ -866,6 +878,21 @@ class HeloWrite(App):
         self.config.set_space_between_paragraphs(self.space_between_paragraphs)
         status = "enabled" if self.space_between_paragraphs else "disabled"
         self.show_message(f"Insert newline: {status}")
+
+    def action_toggle_typewriter_mode(self):
+        """Toggle typewriter mode — cursor stays at vertical center (Ctrl+W)."""
+        self.typewriter_mode = not self.typewriter_mode
+        self.config.set_typewriter_mode(self.typewriter_mode)
+        status = "enabled" if self.typewriter_mode else "disabled"
+        self._feedback(f"Typewriter mode {status}", timeout=2)
+        self.update_status()
+        # Recalculate virtual_size (add/remove bottom padding) and re-center cursor
+        try:
+            editor = self.query_one("#editor", HeloWriteTextArea)
+            editor._refresh_size()
+            editor.scroll_cursor_visible()
+        except Exception:
+            pass
 
     def action_command_palette(self) -> None:
         """Show the custom command palette with nerd font icon."""
