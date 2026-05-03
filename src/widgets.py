@@ -225,17 +225,37 @@ class HeloWriteTextArea(TextArea):
                 w, h = self.virtual_size
                 self.virtual_size = Size(w, h + vp // 2)
 
-    def on_key(self, event):
-        """Handle key presses, adding paragraph break on Enter."""
+    # Alt+letter actions that belong to the App but arrive here because
+    # the TextArea's character-insertion logic consumes them before the
+    # binding system can fire.  We intercept them here first, then
+    # prevent default so the TextArea never inserts the bare letter.
+    _ALT_KEY_ACTIONS: dict[str, str] = {
+        "alt+a": "select_all",
+        "alt+d": "create_daily_note",
+        "alt+z": "toggle_distraction_free",
+        "alt+g": "git_push",
+        "alt+h": "git_pull",
+        "alt+j": "git_pull_vault",
+        "alt+n": "toggle_insert_newline",
+    }
+
+    async def _on_key(self, event) -> None:
+        if event.key in self._ALT_KEY_ACTIONS:
+            event.stop()
+            event.prevent_default()
+            await self.app.run_action(self._ALT_KEY_ACTIONS[event.key])
+            return
         if event.key == "enter":
-            if self.app.space_between_paragraphs:
-                # Insert one newline for paragraph break (spacing handled by CSS)
-                self.insert("\n")
-            # Ensure cursor remains visible after newline insertion
-            self.app.call_later(self.scroll_cursor_visible)
-            return True  # Prevent default handling
-        # For other keys, let Textual handle them normally
-        return False
+            # on_key is never dispatched when _on_key is also defined on the same
+            # class (Textual's _get_dispatch_methods short-circuits on _on_key).
+            # So Enter handling must live here instead.
+            event.stop()
+            event.prevent_default()
+            newline = "\n\n" if getattr(self.app, "space_between_paragraphs", False) else "\n"
+            self.insert(newline)
+            self.call_later(self.scroll_cursor_visible)
+            return
+        await super()._on_key(event)
 
     def action_home(self):
         """Override Ctrl+A to select all instead of going to start of line."""
